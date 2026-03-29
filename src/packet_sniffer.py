@@ -19,15 +19,71 @@ class PacketInfo:
     length: int
     flags: str
     payload_summary: str
+    raw_bytes: bytes = b""
+
+
+def parse_packet(packet) -> Optional[PacketInfo]:
+    """Parse a scapy packet into a PacketInfo structure. Reusable across live capture and PCAP loading."""
+    if not packet.haslayer(IP):
+        return None
+
+    ip_layer = packet[IP]
+    src_ip = ip_layer.src
+    dst_ip = ip_layer.dst
+    ttl = ip_layer.ttl
+    length = len(packet)
+
+    protocol = ip_layer.proto
+    src_port = None
+    dst_port = None
+    flags = ""
+
+    if packet.haslayer(TCP):
+        tcp_layer = packet[TCP]
+        protocol = "TCP"
+        src_port = tcp_layer.sport
+        dst_port = tcp_layer.dport
+        flags = str(tcp_layer.flags)
+    elif packet.haslayer(UDP):
+        udp_layer = packet[UDP]
+        protocol = "UDP"
+        src_port = udp_layer.sport
+        dst_port = udp_layer.dport
+    elif packet.haslayer(ICMP):
+        protocol = "ICMP"
+    else:
+        protocol = f"OTHER({protocol})"
+
+    payload_summary = packet.summary()
+
+    # Use packet timestamp if available (PCAP), otherwise current time
+    try:
+        ts = datetime.fromtimestamp(float(packet.time))
+    except Exception:
+        ts = datetime.now()
+
+    return PacketInfo(
+        timestamp=ts,
+        src_ip=src_ip,
+        dst_ip=dst_ip,
+        src_port=src_port,
+        dst_port=dst_port,
+        protocol=protocol,
+        ttl=ttl,
+        length=length,
+        flags=flags,
+        payload_summary=payload_summary,
+        raw_bytes=bytes(packet)
+    )
 
 
 class PacketSniffer:
     """Manages passive packet sniffing on network interfaces."""
-    
+
     def __init__(self, callback: Callable[[PacketInfo], None]):
         """
         Initialize sniffer with callback for packet processing.
-        
+
         Args:
             callback: Function called with PacketInfo for each captured packet
         """
@@ -88,49 +144,5 @@ class PacketSniffer:
             print(f"Packet processing error: {e}")
     
     def _parse_packet(self, packet) -> Optional[PacketInfo]:
-        """Parse packet into PacketInfo structure."""
-        if not packet.haslayer(IP):
-            return None
-        
-        ip_layer = packet[IP]
-        src_ip = ip_layer.src
-        dst_ip = ip_layer.dst
-        ttl = ip_layer.ttl
-        length = len(packet)
-        
-        # Determine protocol and ports
-        protocol = ip_layer.proto
-        src_port = None
-        dst_port = None
-        flags = ""
-        
-        if packet.haslayer(TCP):
-            tcp_layer = packet[TCP]
-            protocol = "TCP"
-            src_port = tcp_layer.sport
-            dst_port = tcp_layer.dport
-            flags = str(tcp_layer.flags)
-        elif packet.haslayer(UDP):
-            udp_layer = packet[UDP]
-            protocol = "UDP"
-            src_port = udp_layer.sport
-            dst_port = udp_layer.dport
-        elif packet.haslayer(ICMP):
-            protocol = "ICMP"
-        else:
-            protocol = f"OTHER({protocol})"
-        
-        payload_summary = packet.summary()
-        
-        return PacketInfo(
-            timestamp=datetime.now(),
-            src_ip=src_ip,
-            dst_ip=dst_ip,
-            src_port=src_port,
-            dst_port=dst_port,
-            protocol=protocol,
-            ttl=ttl,
-            length=length,
-            flags=flags,
-            payload_summary=payload_summary
-        )
+        """Parse packet into PacketInfo structure (delegates to standalone parse_packet)."""
+        return parse_packet(packet)

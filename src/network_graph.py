@@ -2,7 +2,7 @@
 import networkx as nx
 from typing import Dict, Set, List, Tuple
 from datetime import datetime
-from .packet_store import PacketStore
+from packet_store import PacketStore
 
 
 class NetworkGraph:
@@ -85,6 +85,12 @@ class NetworkGraph:
         ]
         return sorted(edges, key=lambda x: x[2], reverse=True)[:top_n]
     
+    def get_spring_positions(self, k: float = 2.5, seed: int = 42) -> Dict:
+        """Return spring-layout positions keyed by node IP, values are (x, y) in [-1, 1]."""
+        if not self.graph.nodes:
+            return {}
+        return nx.spring_layout(self.graph, k=k, seed=seed)
+
     def export_to_json(self) -> Dict:
         """Export graph as JSON-serializable format."""
         return nx.node_link_data(self.graph)

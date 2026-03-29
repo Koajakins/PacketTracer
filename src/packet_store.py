@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, List, Set, Optional
 from collections import defaultdict
-from .packet_sniffer import PacketInfo
+from packet_sniffer import PacketInfo
 
 
 @dataclass
@@ -108,6 +108,31 @@ class PacketStore:
         self.ip_first_seen.clear()
         self.ip_last_seen.clear()
     
+    def get_packets_by_protocol(self, protocol: str) -> List[PacketInfo]:
+        """Get packets filtered by protocol name."""
+        return [p for p in self.packets if p.protocol == protocol]
+
+    def get_packets_in_timerange(self, start: datetime, end: datetime) -> List[PacketInfo]:
+        """Get packets within a time range."""
+        return [p for p in self.packets if start <= p.timestamp <= end]
+
+    def get_protocol_counts(self) -> Dict[str, int]:
+        """Return {protocol: count} mapping."""
+        counts: Dict[str, int] = {}
+        for p in self.packets:
+            counts[p.protocol] = counts.get(p.protocol, 0) + 1
+        return counts
+
+    def search_packets(self, text: str) -> List[PacketInfo]:
+        """Simple text search across packet fields."""
+        text = text.lower()
+        results = []
+        for p in self.packets:
+            haystack = f"{p.src_ip} {p.dst_ip} {p.protocol} {p.src_port} {p.dst_port} {p.flags} {p.payload_summary}".lower()
+            if text in haystack:
+                results.append(p)
+        return results
+
     def get_summary(self) -> Dict:
         """Get overall traffic summary."""
         return {
