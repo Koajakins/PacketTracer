@@ -76,3 +76,7 @@ python main.py
 - Graph visualization uses Pyvis for interactive HTML rendering
 - Maximum 10,000 packets stored in memory by default
 - Subnet scanning may take 30+ seconds depending on subnet size
+
+---
+
+> Part of my security engineering portfolio at [haggath.re](https://haggath.re)
